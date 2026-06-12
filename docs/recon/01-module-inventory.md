@@ -5,26 +5,35 @@
 > mechanism, swap the content (feeds, prompts, branding). **INVESTIGATE**: decide after a
 > spike. Decisions are scoped to the *target* = one self-hosted defense/drone variant with
 > local AI. Citations are `path` or `path:line`.
+>
+> **Phase 0.5 revision (tier mapping, see `06-tier-mapping.md`):** commodity/macro modules
+> (`market/`, `economic/`, `trade/` domains, commodity seeds/data, FRED/IMF/BIS) are
+> **re-tagged CUT → KEEP-reuse**: they are the substrate of Tier 2 (critical materials &
+> component risk). Side effect: this **dissolves the proto-dependency risk** flagged in §D.3 —
+> `brief-story-context.ts:75-77` couples to these domains via Redis cache keys only
+> (no generated-type imports), so keeping them seeded removes the need for stubs.
+> Rows below carry a "(P0.5)" marker where the disposition changed. Tier-1 MVP scope is
+> unchanged — kept-for-reuse modules are *retained, not shipped* in the MVP variant.
 
 ## A. Top-level directories
 
 | Module | Path | Disp. | Why | Key deps / coupling |
 |---|---|---|---|---|
-| Edge API endpoints | `api/` (117 files, 47 domains) | **KEEP+CUT mix** | Keep defense-relevant domains (conflict, military, maritime, aviation, cyber, intelligence, news, natural, seismology, radiation, infrastructure, sanctions, imagery, webcam, forecast, scenario, displacement, unrest, supply_chain, shipping, thermal, wildfire, health). CUT finance/market/economic/trade/consumer-prices/giving/positive-events/research domains + `create-checkout`, `customer-portal`, `referral`, `product-catalog`, `download`, `og-story`, `story`. | `_*.js` helpers (KEEP `_cors`,`_rate-limit`,`_api-key`,`_relay`,`_rss-*`; CUT `_sentry-*`). Per-file esbuild bundling. |
-| Server domain handlers | `server/worldmonitor/` (34 domains) | **KEEP+CUT mix** | Mirrors `api/`. Keep the defense set; CUT `market/`, `economic/`, `trade/`, `consumer-prices/`, `giving/`, `positive-events/`, `research/`. | `server/_shared/` (redis, llm, rate-limit). Bundled into edge funcs. |
+| Edge API endpoints | `api/` (117 files, 47 domains) | **KEEP+CUT mix** (P0.5) | Keep defense-relevant domains (conflict, military, maritime, aviation, cyber, intelligence, news, natural, seismology, radiation, infrastructure, sanctions, imagery, webcam, forecast, scenario, displacement, unrest, supply_chain, shipping, thermal, wildfire, health) **+ KEEP-reuse `market/`, `economic/`, `trade/` (Tier-2 substrate: commodity quotes, FRED/IMF/BIS macro, Comtrade dependency)**. CUT consumer-prices/giving/positive-events domains (research: see §D.6) + `create-checkout`, `customer-portal`, `referral`, `product-catalog`, `download`, `og-story`, `story`. | `_*.js` helpers (KEEP `_cors`,`_rate-limit`,`_api-key`,`_relay`,`_rss-*`; CUT `_sentry-*`). Per-file esbuild bundling. |
+| Server domain handlers | `server/worldmonitor/` (34 domains) | **KEEP+CUT mix** (P0.5) | Mirrors `api/`. Keep the defense set **+ KEEP-reuse `market/` (commodity quotes, COT), `economic/` (FRED/BIS/IMF macro signals), `trade/` — basis for Tier 2 materials/component risk (`06-tier-mapping.md` §2)**; CUT `consumer-prices/`, `giving/`, `positive-events/` (`research/`: keep defense-patents slice, §D.6). | `server/_shared/` (redis, llm, rate-limit). Bundled into edge funcs. |
 | Shared server libs | `server/_shared/` | **KEEP** (1 REPLACE) | `redis.ts`, `gateway.ts`, `router.ts`, `llm.ts` are the engine. `llm.ts:127` already lists Ollama first → local AI ready. | `usage.ts` (Axiom) → see `03`; gate stays off. |
 | Browser SPA | `src/` | **KEEP** (heavy internal CUT) | The dashboard. Keep `app/`, `components/` (defense panels), `config/`, `services/`, `workers/`, `locales/`, `types/`, `utils/`. | Internal pruning of finance/market/crypto/happy panels + services. |
 | Map components | `src/components/DeckGLMap.ts`, `GlobeMap.ts` | **KEEP** | Self-hostable WebGL maps; no Mapbox token (`basemap.ts`). PMTiles offline-capable. | `deck.gl`, `maplibre-gl`, `globe.gl`, `pmtiles`. |
-| Map layer registry | `src/config/map-layer-definitions.ts` | **REPLACE (prune)** | ≈55 layers w/ variant filtering (`:109-150`). Keep defense layers (bases, conflicts, military, ais, gpsJamming, satellites, cables, nuclear, irradiators, hotspots, displacement, ucdpEvents, protests); drop finance/commodity/happy layers. | `getLayersForVariant()`. |
-| Variant config | `src/config/variants/` (7 files) | **REPLACE** | Add `defense.ts`; keep `base.ts`. CUT `finance.ts`, `commodity.ts`, `happy.ts`, `energy.ts`, `tech.ts`; `full.ts` becomes the basis for `defense`. | `src/config/index.ts` re-exports active variant. |
+| Map layer registry | `src/config/map-layer-definitions.ts` | **REPLACE (prune)** (P0.5) | ≈55 layers w/ variant filtering (`:109-150`). Keep defense layers (bases, conflicts, military, ais, gpsJamming, satellites, cables, nuclear, irradiators, hotspots, displacement, ucdpEvents, protests); **defer (don't delete) commodity/energy layers (`minerals`, `miningSites`, `processingPlants`, `commodityPorts`, `waterways`, `pipelines`, `storageFacilities`) — re-enabled for Tier 2**; drop finance/happy layers. | `getLayersForVariant()`. |
+| Variant config | `src/config/variants/` (7 files) | **REPLACE** (P0.5) | Add `defense.ts`; keep `base.ts`. CUT `finance.ts`, `happy.ts`, `tech.ts`; **`commodity.ts` + `energy.ts` re-tagged KEEP-reuse as donor configs for Tier-2 panels/layers (not shipped as variants)**; `full.ts` becomes the basis for `defense`. | `src/config/index.ts` re-exports active variant. |
 | Variant detection | `src/config/variant.ts` (`:1-33`), `variant-meta.ts` | **REPLACE** | Add `defense` to allowlist + hostname rule; set SEO/meta. | hostname / `VITE_VARIANT` / localStorage. |
 | Services | `src/services/` (188 files) | **KEEP+CUT mix** | Keep `rss.ts`, `i18n.ts`, `summarization.ts`, `oref-alerts.ts`, `bootstrap.ts`, `runtime.ts`, map/data services. CUT `clerk.ts`, `billing.ts`, `checkout.ts`, `webmcp.ts`, market/crypto/finance services. | `clerk.ts`/`billing.ts` import `@sentry/browser`. |
 | Web workers | `src/workers/` | **KEEP** | `ml.worker.ts` (ONNX, runs in-browser, no egress), `analysis.worker.ts` (clustering/correlation), `vector-db.ts`. Local AI/ML already client-side. | `@xenova/transformers`, `onnxruntime-web`. |
 | Locales | `src/locales/` (24 JSON) | **KEEP** | 23 languages + en incl. `zh.json`, `ru.json`, `ar.json` already complete. | `i18next`; `i18n.ts:15`. |
 | Generated stubs | `src/generated/` | **KEEP (regenerate)** | Proto output. Regenerate after pruning domains. | `make generate`, `buf`. |
 | Protobuf contracts | `proto/` (276 protos, 34 svcs) | **KEEP+CUT mix** | Delete protos for CUT domains, regenerate. Largest mechanical coupling. | sebuf v0.11.0 plugins; `proto-check.yml` CI. |
-| Shared data/config | `shared/` | **KEEP+REPLACE** | KEEP `brief-*.js` (synthesis core), `geography.js`, `country-*.json`, `rss-allowed-domains.json` (**REPLACE contents** → defense+CN/RU domains), `source-tiers.json` (**REPLACE**). CUT `commodities/crypto/stocks/etfs/defi` JSON. | used by edge funcs + relay + seeds. |
-| Seed scripts | `scripts/seed-*.mjs` (149) | **KEEP+CUT mix** | Keep defense seeds (military-flights, conflict-intel, gdelt-intel, fire-detections, sanctions, climate-news, displacement, cyber-threats, prediction-markets, military-bases, portwatch). CUT market/crypto/commodity/gulf/food/grocery/resilience/consumer-price seeds. | `_seed-utils.mjs`, Redis. |
+| Shared data/config | `shared/` | **KEEP+REPLACE** (P0.5) | KEEP `brief-*.js` (synthesis core), `geography.js`, `country-*.json`, `rss-allowed-domains.json` (**REPLACE contents** → defense+CN/RU domains), `source-tiers.json` (**REPLACE**). **KEEP-reuse `commodities.json` + `mining-sites.js` (Tier-2 materials); `stocks.json` INVESTIGATE (competitor-watch scope)**. CUT `crypto/etfs/defi/stablecoins` JSON. | used by edge funcs + relay + seeds. |
+| Seed scripts | `scripts/seed-*.mjs` (149) | **KEEP+CUT mix** (P0.5) | Keep defense seeds (military-flights, conflict-intel, gdelt-intel, fire-detections, sanctions, climate-news, displacement, cyber-threats, prediction-markets, military-bases, portwatch, defense-patents). **KEEP-reuse commodity/macro seeds (commodity-quotes, cot, market-quotes, fred/bis-based, jodi, gie/entso-e, comtrade/import-hhi, resilience) — Tier-2/3 substrate (`06` §2–3)**. CUT crypto/gulf/grocery/bigmac/consumer-price/happy seeds. | `_seed-utils.mjs`, Redis. |
 | Relay service | `scripts/ais-relay.cjs` + `Dockerfile.relay` | **KEEP** | AIS + OpenSky + OREF + RSS proxy + Telegram OSINT. Self-hostable container (`docker-compose.yml:61`). Optional (`_relay.js:8` returns null w/o `WS_RELAY_URL`). | `ws`, `telegram`, `RELAY_SHARED_SECRET`. |
 | Notification relay | `scripts/notification-relay.cjs`, `seed-digest-notifications.mjs` | **KEEP+REPLACE** | Alert/digest engine (Telegram/Slack/Discord/Email/WebPush). **REPLACE** the fail-closed Convex entitlement gate (`:126-159`) with internal-auth/no-gate. | Convex `/relay/entitlement`, Upstash, Resend, VAPID. |
 | i18n translate tool | `scripts/translate-locales.mjs` | **REPLACE** | Backfills UI locales via Claude Haiku (`:41`, `ANTHROPIC_API_KEY`). Re-point to local Ollama for zero external AI. | Anthropic SDK. |
@@ -54,7 +63,7 @@
 | `docker-compose.yml` + `Dockerfile*` | **KEEP** | Self-host + relay + seed-bundle images. |
 | `nixpacks.toml` | **CUT** | Railway relay build (cloud). |
 | `Makefile` | **KEEP** | Proto generation (`make generate`). |
-| `.env.example` | **REPLACE** | Trim to defense sources + local-LLM + self-host secrets; drop Dodo/Clerk/Convex/Axiom/Sentry sections. See `02`/`03`. |
+| `.env.example` | **REPLACE** (P0.5) | Trim to defense sources + local-LLM + self-host secrets **+ keep Tier-2 keys (FRED, EIA, IMF, GIE/ENTSO-E, COMTRADE, WTO, ALPHA_VANTAGE)**; drop Dodo/Clerk/Convex/Axiom/Sentry sections. See `02`/`03`. |
 | `package.json` | **REPLACE** | Drop `@clerk/clerk-js`, `@dodopayments/convex`, `dodopayments-checkout`, `convex`, `@sentry/browser`, `@vercel/analytics`, `@vercel/og`, `@aws-sdk/client-s3`; drop variant build scripts + `blog` postinstall + desktop scripts. |
 | `claude.md` (mission) | **KEEP** | Fork charter. |
 | `ARCHITECTURE.md`, `AGENTS.md`, `README.md`, `SELF_HOSTING.md` | **REPLACE** | Re-document for the single defense variant. |
@@ -102,10 +111,18 @@ client wants access control — far smaller than Clerk+Convex.
    (local SQLite/JSON vs. minimal Convex self-host). Needed only if self-hosted alerts ship.
 2. **`scripts/lib/brief-llm.mjs:97`** OpenRouter pin — confirm safe to switch to Ollama for
    digest prose without quality regression.
-3. **Proto prune blast radius** — which kept domains transitively import CUT domains'
-   generated types (e.g. intelligence/forecast pulling market/economic context in
-   `brief-story-context.ts`). May force keeping a thin `market` stub.
+3. **Proto prune blast radius — RESOLVED (P0.5).** Verified: kept domains import **zero**
+   generated types from `market`/`economic`/`trade` (grep over intelligence, forecast,
+   scenario, news, resilience, supply-chain). The only coupling is Redis cache keys
+   (`brief-story-context.ts:75-77`: `market:stocks-bootstrap:v1`,
+   `market:commodities-bootstrap:v1`, `economic:macro-signals:v1`) — and those domains are
+   now KEEP-reuse for Tier 2, so the keys stay seeded and no stub is needed. Residual
+   (small): the same check before cutting `consumer-prices`/`giving`/`positive-events`
+   protos — these are leaf domains, low risk.
 4. **`middleware.ts` + `vercel.json` CSP** vs. `docker/nginx*.conf` CSP parity when fonts
    are self-hosted and telemetry hosts removed.
 5. **Desktop-gated panels** (`isDesktopRuntime()`, ≈21 files) — confirm each kept panel
    degrades cleanly to web-only after `src-tauri/` removal.
+6. **`research/` domain (P0.5)** — CUT overall, but `scripts/seed-defense-patents.mjs`
+   (PatentsView defence/dual-use patents) is Tier-2/competitor-relevant; identify the RPC
+   that serves it and keep that slice.

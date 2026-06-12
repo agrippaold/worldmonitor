@@ -1,5 +1,15 @@
 # 05 — Feasibility Call: GO vs PIVOT
 
+> **Phase 0.5 revision:** the client vision is now a **4-tier decision-intelligence platform**
+> (T1 UAV/defence watch = MVP · T2 critical materials & component risk · T3 country risk ·
+> T4 Info Hunter) with cross-cutting layers (MGI exposure model, knowledge graph, risk
+> scoring, scenarios, reports, human-in-the-loop, roles). The tier→code mapping is in
+> `06-tier-mapping.md`; this file's plan is extended to four sequential phases. **The GO
+> stands — and strengthens**: the larger vision reuses *more* of the fork (scenario engine,
+> two country-scoring engines, critical-minerals RPC, entity registry all already exist).
+> Tier 1 remains the MVP and is **not** expanded; later tiers are retained-not-shipped code
+> plus phased additions.
+
 ## Verdict: **GO — fork-and-strip.** (High confidence)
 
 Fork `koala73/worldmonitor` and strip it to a single self-hosted defense/drone variant.
@@ -38,7 +48,10 @@ That is many engineer-months to reach parity the fork has on day one.
 - **Scale / strip surface is large** (~254k LOC TS, 117 API endpoints, 34 server domains, 276
   protos, 149 seed scripts). *Mitigation:* removal is mechanical and additive-safe — delete
   CUT domains + their protos, regenerate, prune variants/panels. The proto codegen (`buf`) and
-  edge-bundle guardrail tests make breakage loud, not silent.
+  edge-bundle guardrail tests make breakage loud, not silent. *(P0.5: the strip is also now
+  smaller — `market`/`economic`/`trade` are retained for Tier 2, see `01` and `06` §0. The
+  `brief-story-context.ts` coupling concern is **resolved**: cache-key-level only, zero
+  generated-type imports from those domains in kept code.)*
 - **Pro/SaaS coupling** (Convex 74 files, Clerk, DodoPayments). *Mitigation:* confirmed **not
   required for the core dashboard** — free read-only needs no auth (per Area-G recon). They
   only gate Pro features; CUT them. The single real rebuild is **decoupling alerting from the
@@ -49,76 +62,122 @@ That is many engineer-months to reach parity the fork has on day one.
 
 None of these touch the core engine; all are addressed in the phased plan.
 
-## Phased plan
+## Phased plan (P0.5 — four sequential phases mapping to the four tiers; NOT parallel)
 
-### Phase 1 — Strip the CUT list (make it boot as a lean web SPA)
-**Goal:** one `full`-derived build with all non-defense/SaaS/desktop/telemetry surfaces removed,
-still typechecks, builds, and serves via Docker.
+Cross-cutting layers (`06` §5) follow the rule: **thin slice in Phase 1, deepened in each
+later phase** — never built speculatively ahead of the tier that needs them.
 
-- **Remove:** `src-tauri/`, `pro-test/`, `blog-site/`, `consumer-prices-core/`, `workers/`,
-  `plans/`, `todos/`; non-defense domains in `api/` + `server/worldmonitor/` (`market`,
-  `economic`, `trade`, `consumer-prices`, `giving`, `positive-events`, `research`) + their
-  `proto/` definitions; Pro/billing endpoints (`api/create-checkout.ts`, `customer-portal.ts`,
-  `referral/`, `product-catalog.js`, `download.js`, `mcp*`); `convex/`, `src/services/clerk.ts`,
-  `billing.ts`, `checkout.ts`, `webmcp.ts`; telemetry (`api/_sentry-*.js`,
-  `@sentry/browser`/`@vercel/analytics` from `main.ts`, Umami from `index.html`).
-- **Edit:** `package.json` (drop Clerk/Convex/Dodo/Sentry/Vercel/AWS deps + variant/desktop/blog
-  scripts); `vite.config.ts`; run `make generate`; fix typecheck fallout in `data-loader.ts`,
-  panel registry, `src/config/`.
-- **Risk:** **proto/codegen blast radius** — kept domains (intelligence/forecast) may import CUT
-  domains' generated types via `brief-story-context.ts`; may need a thin `market` context stub.
-  Spike this first. **Effort: 1–2 weeks.**
+### Phase 1 — Tier 1 MVP: UAV/defence watch (the only "must ship")
+**Goal:** one `defense` variant, self-hosted, zero external AI/telemetry, defence/UAV + CN/RU
+feeds, Ollama synthesis, alerting, and a *thin* MGI-exposure tag — and nothing more.
 
-### Phase 2 — Re-point feed catalog, domain-tune synthesis, add CN/RU
-**Goal:** the content becomes defense/drone-specific and multilingual.
+- **Strip the CUT list — EXCEPT commodity/macro** (`market/`, `economic/`, `trade/` domains,
+  commodity seeds/data and `commodity.ts`/`energy.ts` donor configs are *retained, not
+  shipped*; their panels/layers simply aren't in the `defense` variant). Remove: `src-tauri/`,
+  `pro-test/`, `blog-site/`, `consumer-prices-core/`, `workers/`, `plans/`, `todos/`;
+  `consumer-prices`/`giving`/`positive-events` domains (+ protos, regenerate; `research/` —
+  keep the defense-patents slice, `01` §D.6); Pro/billing/MCP endpoints; `convex/`,
+  `src/services/clerk.ts`, `billing.ts`, `checkout.ts`, `webmcp.ts`; `package.json` SaaS deps.
+- **Repoint feeds** to defence/UAV/military-tech + competitor + civilian-drone outlets, with
+  CN/RU sources (`lang:'zh'/'ru'`, `stateAffiliated`, `propagandaRisk`) in
+  `src/config/feeds.ts` + `server/worldmonitor/news/v1/_feeds.ts` +
+  `shared/rss-allowed-domains.json` + `shared/source-tiers.json` + `data/telegram-channels.json`;
+  local-LLM feed translation via the generalised OREF pattern (`04` §5).
+- **Domain-tune synthesis:** prompts in `shared/brief-llm-core.js`, scoring keywords/weights in
+  `list-feed-digest.ts`.
+- **Thin MGI-exposure tagging** (`06` §1): exposure dictionary as `ENTITY_REGISTRY` entries
+  (`src/config/entities.ts`) + keyword JSON (diplomacy-keywords pattern), an exposure boost in
+  `computeImportanceScore()` (`list-feed-digest.ts:266-289`), one prompt line, tag chip,
+  alert-rule predicate. **2–4 days, no product→component graph yet.**
+- **Self-host hardening:** the 3 unconditional egress removals (Umami `index.html:185`, Vercel
+  `inject` `src/main.ts:850`, Google Fonts `index.html:285` → self-hosted fonts) + preconnect
+  strip (`index.html:274-280`); the `scripts/lib/brief-llm.mjs:97` ollama patch; Convex-decouple
+  for alerting (`notification-relay.cjs:126-159` → internal trust / small local store);
+  PMTiles tiles; reverse-proxy auth if access control is wanted; re-brand; `LICENSE` untouched.
+- **Modules touched:** `src/config/*`, `server/worldmonitor/news/`, `shared/*`, `index.html`,
+  `src/main.ts`, `scripts/notification-relay.cjs`, `scripts/lib/brief-llm.mjs`, `proto/` (leaf
+  cuts only), `package.json`, `docker/`.
+- **Top risks:** scope creep from later tiers into the MVP (hold the line: exposure *tagging*
+  only); CN/RU feed reachability/translation quality (label propaganda, don't suppress);
+  alert-state persistence choice. **Effort: ~5–7 weeks.**
 
-- **Feeds:** rebuild `src/config/feeds.ts` + `server/worldmonitor/news/v1/_feeds.ts` around
-  defense/drone/military-tech + competitor + civilian-drone outlets; add CN/RU sources
-  (`lang:'zh'`/`'ru'`, `stateAffiliated`, `propagandaRisk`); extend
-  `shared/rss-allowed-domains.json` + `shared/source-tiers.json` + `data/telegram-channels.json`.
-- **Synthesis:** retune prompts in `shared/brief-llm-core.js` (defense lexicon, designations),
-  adjust `list-feed-digest.ts` scoring weights/keywords for drone/defense relevance.
-- **Local translation:** generalise OREF auto-translate (`oref-alerts.ts`) into
-  `translateFeedItem()` routed to Ollama via `llm.ts:194-199`; add `*-zh-en.json`/`*-ru-en.json`
-  glossaries; hook into `rss.ts`. Re-point `translate-locales.mjs` to Ollama. (Detail in `04` §5.)
-- **Map:** prune `map-layer-definitions.ts` to defense layers; create `variants/defense.ts` +
-  register in `variant.ts`/`variant-meta.ts`/`config/index.ts`.
-- **Risk:** translation quality + propaganda-source handling (label, don't suppress); CN/RU feed
-  reachability from client egress (may need relay/proxy). **Effort: 2–3 weeks.**
+### Phase 2 — Tier 2: critical materials & component risk (reuse commodity/macro)
+**Goal:** materials/components watch on the retained substrate (`06` §2).
 
-### Phase 3 — Self-host hardening, alerts, branding
-**Goal:** production-ready internal tool with zero external egress and working alerts.
+- **Re-enable** commodity/macro panels + map layers (`minerals`, `miningSites`,
+  `processingPlants`, `commodityPorts`, …) inside the `defense` variant; reuse
+  `get-critical-minerals.ts`, commodity quotes/COT, FRED/BIS/IMF macro, Comtrade dependency
+  (`_bilateral-hs4-lazy.ts`, `get-sector-dependency.ts`), cost-shock RPCs.
+- **Repoint:** extend `_minerals-data.ts` + `shared/mining-sites.js` to the defence set
+  (titanium, tungsten, antimony absent today — verified); price symbols in
+  `shared/commodities.json` (minor-metals pricing → INVESTIGATE, `06` §6.1); semis/RF-GaN/
+  battery feed verticals; export-control updates as curated feed + keyword class (`06` §2b).
+- **Net-new:** material→component→MGI-product linking on the entity registry + a
+  component-risk rollup RPC (approximate-first, source-traceable; `06` §2c).
+- **Modules touched:** `server/worldmonitor/supply-chain/`, `market/`, `economic/`,
+  `shared/commodities.json`, `mining-sites.js`, feed catalogs, `src/config/variants/defense.ts`
+  (panel/layer additions), new exposure-model data files.
+- **Top risks:** **exposure-model curation is the long pole** (domain knowledge from MGI, not
+  code); minor-metals price-data licensing; export-control source quality.
+  **Effort: ~4–6 weeks engineering + ongoing curation.**
 
-- **Egress lockdown:** execute `03` §9 items 1–9 (fonts, preconnects, analytics, PMTiles tiles,
-  local-LLM pinning); add a CI egress test asserting no `worldmonitor.app`/analytics hosts in the
-  built bundle.
-- **Alerts:** decouple `notification-relay.cjs:126-159` from Convex (internal-trust or a small
-  local store for `alertRules`/`notificationChannels`); keep Telegram/Slack/email/web-push
-  delivery (these are intentionally external per channel choice).
-- **Auth (optional):** if the JV wants access control, front the SPA with reverse-proxy SSO /
-  basic-auth rather than re-adding Clerk.
-- **Branding:** `index.html` SEO/JSON-LD, theme/favicons, `README`/`ARCHITECTURE`/`AGENTS`/
-  `SELF_HOSTING` re-docs; **leave `LICENSE` + AGPL/copyright notices intact**.
-- **Risk:** alert state persistence choice; CSP parity between `docker/nginx*.conf` and removed
-  `vercel.json`. **Effort: 1.5–2 weeks.**
+### Phase 3 — Tier 3: country risk (extend the geopolitical core)
+**Goal:** country cards + scoring with an MGI lens (`06` §3).
 
-**Total to a usable internal defense monitor: ~5–7 weeks** of focused work, versus
-many months for greenfield parity.
+- **Reuse:** CII (`shared/cii-weights.ts`) + resilience engine
+  (`_dimension-scorers.ts`, `_indicator-registry.ts`, `get-resilience-ranking.ts`), country
+  cards (`CountryDeepDivePanel.ts`, `CountryBriefPanel.ts`, `get-country-intel-brief.ts`),
+  choropleth layers — re-weighted toward defence-relevant dimensions.
+- **Net-new:** sanctions-as-events timeline (diff OFAC/EU lists → digest events); country-card
+  "MGI angle" section (exposure-model join); procurement/tender sources (INVESTIGATE, `06` §6.5).
+- **Modules touched:** `shared/cii-weights.ts`, `server/worldmonitor/resilience/`,
+  `sanctions/`, `intelligence/v1/get-country-intel-brief.ts`, country panels.
+- **Top risks:** score explainability (keep every number traceable to indicators — the
+  resilience engine already works this way); double-counting between CII and resilience
+  profiles. **Effort: ~3–4 weeks.**
 
-## Top risks (whole effort) & mitigations
+### Phase 4 — Tier 4: Info Hunter (net-new, compliance-gated, LAST)
+**Goal:** only the integration seam from this codebase; the hunter is a separate project.
 
-1. **Proto/sebuf prune coupling** (highest) — kept domains importing CUT generated types.
-   *Mitigate:* Phase-1 spike maps the dependency graph; keep thin context stubs if needed.
-2. **Alerting ↔ Convex decoupling** — the one genuine rebuild. *Mitigate:* scope to a small
-   local entitlement store; internal tool can default to "all internal users authorised."
-3. **AGPL hygiene** — keep `LICENSE`, copyright headers, and source-availability for internal
-   users. *Mitigate:* internal-use-only is the simplest compliant posture; never relicense.
-4. **Upstream drift** — diverging from a fast-moving upstream. *Mitigate:* this is an internal
-   product, not a tracking fork; cherry-pick security fixes deliberately.
+- **Hook (S):** entity-click → `investigate-entity` action event via the existing entity index
+  (`src/services/entity-index.ts`), `SignalModal.ts`, and the `api/chat-analyst.ts` action-event
+  channel; hand off `{entityId, aliases, context}` to an external service (`06` §4).
+- **Compliance gate BEFORE build:** GDPR/DPIA for person-level investigation, licensed-data
+  redistribution terms, export-control awareness, per-source ToS. These requirements stay
+  quarantined in Tier 4 — they must not leak into Tiers 1–3.
+- **Modules touched (this repo):** entity index + modal + action-event plumbing only.
+- **Top risks:** compliance scope; keeping the hunter out-of-process so the monitor stays
+  AGPL-clean and zero-egress by default. **Effort: hook S; hunter unestimated (separate).**
+
+**Total to the shippable MVP (Phase 1): ~5–7 weeks** — unchanged from Phase 0, since the
+commodity/macro retention shrinks the strip while the thin exposure tag adds days, not weeks.
+Full four-tier build-out: roughly **3–4.5 months** of engineering beyond the MVP, dominated by
+exposure-model curation, **plus** the separately-scoped Tier-4 service.
+
+## Top risks (whole effort) & mitigations (P0.5)
+
+1. **MVP scope creep** (new highest) — the 4-tier vision tempting Tier-2/3 work into Phase 1.
+   *Mitigate:* the only tier foretaste allowed in the MVP is the thin exposure *tag*
+   (dictionary + boost + prompt line); everything else waits for its phase.
+2. **MGI exposure-model curation** — the product→component→material mapping is domain
+   knowledge, not code; it gates Tier 2's value. *Mitigate:* approximate-first with per-edge
+   sources/confidence; schedule MGI engineering time as a dependency, start curation during
+   Phase 1.
+3. **Alerting ↔ Convex decoupling** — the one genuine rebuild. *Mitigate:* scope to a small
+   local store; internal tool can default to "all internal users authorised."
+4. **AGPL hygiene** — keep `LICENSE`, copyright headers, and source-availability for internal
+   users; keep Tier 4 out-of-process. *Mitigate:* internal-use-only posture; never relicense.
 5. **CN/RU source reliability & bias** — state-affiliated propaganda. *Mitigate:* the schema
    already has `propagandaRisk`/`stateAffiliated`; label and weight, don't hide.
+6. **Upstream drift** — diverging from a fast-moving upstream. *Mitigate:* internal product,
+   not a tracking fork; cherry-pick security fixes deliberately.
+7. **Proto/sebuf prune coupling** — *downgraded from #1*: resolved for `market`/`economic`/
+   `trade` (kept for Tier 2; cache-key coupling only, zero generated-type imports — `01` §D.3).
+   Residual: repeat the grep before cutting the leaf domains (`consumer-prices`, `giving`,
+   `positive-events`).
 
 ## One-line answer
-**GO.** The engine is extractable and the hard parts (self-host, local AI, multilingual, defense
-data) already exist; the work is removal + re-pointing + a single alerting decouple — far cheaper
-and lower-risk than greenfield.
+**GO.** The engine is extractable, the hard parts (self-host, local AI, multilingual, defence
+data) already exist, and the 4-tier vision *increases* reuse — scenario engine, country scoring,
+critical minerals, and entity registry are already in the tree. Ship the Tier-1 MVP in ~5–7
+weeks, then layer Tiers 2–4 on retained code, with Tier 4 compliance-gated and last.
